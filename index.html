@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TikTok Downloader & Caption Saver</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #00f2ea 0%, #ff0050 100%);
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .copy-btn:active {
+            transform: scale(0.95);
+        }
+        .input-focus:focus {
+            box-shadow: 0 0 0 4px rgba(255, 0, 80, 0.1);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <div class="glass-card w-full max-w-lg p-8 shadow-2xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="inline-block p-4 bg-black rounded-3xl mb-4 shadow-lg">
+                <i class="fab fa-tiktok text-4xl text-white"></i>
+            </div>
+            <h1 class="text-3xl font-black text-gray-800 tracking-tight">TikTok Downloader</h1>
+            <p class="text-gray-500 mt-2 text-sm font-medium">Download video & salin caption dengan cepat</p>
+        </div>
+
+        <!-- Input Section -->
+        <div class="space-y-4">
+            <div class="relative">
+                <input 
+                    type="text" 
+                    id="videoUrl" 
+                    placeholder="Tempel tautan TikTok di sini..." 
+                    class="w-full px-5 py-4 bg-gray-100 border-2 border-transparent focus:border-pink-500 rounded-2xl outline-none transition-all pr-12 text-gray-700 input-focus font-medium"
+                >
+                <button onclick="pasteUrl()" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-pink-500 transition-colors">
+                    <i class="far fa-clipboard text-lg"></i>
+                </button>
+            </div>
+            <button onclick="processDownload()" id="downloadBtn" class="w-full bg-black hover:bg-gray-800 text-white font-bold py-4 rounded-2xl transition-all shadow-xl flex items-center justify-center space-x-2">
+                <i class="fas fa-bolt mr-2 text-yellow-400"></i> Ambil Video
+            </button>
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusMsg" class="mt-4 text-center text-sm font-bold hidden"></div>
+
+        <!-- Result Section -->
+        <div id="resultArea" class="mt-8 hidden animate-fade-in">
+            <div class="border-t border-gray-100 pt-6 space-y-6">
+                
+                <!-- Video Preview & Info -->
+                <div class="flex items-center space-x-4 p-4 bg-gray-50 rounded-2xl border border-gray-100">
+                    <div class="w-24 h-32 bg-gray-200 rounded-xl overflow-hidden flex-shrink-0 shadow-sm relative">
+                        <img id="videoThumb" src="" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-black/10 flex items-center justify-center">
+                            <i class="fas fa-play text-white/80"></i>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-pink-600 font-extrabold mb-1 truncate" id="resAuthor">@username</p>
+                        <div class="relative group">
+                            <p class="text-xs text-gray-600 line-clamp-3 leading-relaxed font-medium" id="resCaption"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="grid grid-cols-1 gap-3">
+                    <!-- Copy Caption Button -->
+                    <button onclick="copyCaption()" class="copy-btn w-full bg-white border-2 border-gray-200 hover:border-pink-500 hover:text-pink-600 text-gray-700 py-3.5 rounded-xl font-bold flex items-center justify-center space-x-2 transition-all">
+                        <i class="far fa-copy"></i> <span>Salin Caption</span>
+                    </button>
+                    
+                    <!-- Download Video Button -->
+                    <button onclick="forceDownload()" class="w-full bg-green-500 hover:bg-green-600 text-white py-4 rounded-xl font-black flex items-center justify-center space-x-2 transition-all shadow-lg shadow-green-100">
+                        <i class="fas fa-cloud-download-alt"></i> <span>Download Tanpa Watermark</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tiktokData = null;
+
+        function showStatus(msg, type) {
+            const s = document.getElementById('statusMsg');
+            s.innerText = msg;
+            s.className = `mt-4 text-center text-sm font-bold ${type === 'error' ? 'text-red-500' : 'text-green-600'}`;
+            s.classList.remove('hidden');
+            if(type === 'success') setTimeout(() => s.classList.add('hidden'), 3000);
+        }
+
+        async function pasteUrl() {
+            try {
+                const text = await navigator.clipboard.readText();
+                document.getElementById('videoUrl').value = text;
+            } catch (err) {
+                showStatus("Gagal mengakses clipboard", "error");
+            }
+        }
+
+        async function processDownload() {
+            const url = document.getElementById('videoUrl').value.trim();
+            if (!url || !url.includes('tiktok.com')) return showStatus("Masukkan link TikTok yang valid!", "error");
+
+            const btn = document.getElementById('downloadBtn');
+            const resArea = document.getElementById('resultArea');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i> Menghubungkan...';
+            resArea.classList.add('hidden');
+
+            try {
+                const response = await fetch(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`);
+                const res = await response.json();
+                
+                if (res.code === 0 && res.data) {
+                    tiktokData = res.data;
+                    document.getElementById('resAuthor').innerText = `@${tiktokData.author?.unique_id || 'user'}`;
+                    document.getElementById('resCaption').innerText = tiktokData.title || "Tidak ada caption.";
+                    document.getElementById('videoThumb').src = tiktokData.cover;
+                    resArea.classList.remove('hidden');
+                    showStatus("Video berhasil dimuat!", "success");
+                } else {
+                    showStatus("Video tidak ditemukan atau private.", "error");
+                }
+            } catch (e) { 
+                showStatus("Gagal mengambil data. Cek koneksi internet.", "error"); 
+            } finally { 
+                btn.disabled = false; 
+                btn.innerHTML = '<i class="fas fa-bolt mr-2 text-yellow-400"></i> Ambil Video';
+            }
+        }
+
+        async function copyCaption() {
+            if (!tiktokData) return;
+            const text = tiktokData.title || "";
+            try {
+                await navigator.clipboard.writeText(text);
+                showStatus("Caption berhasil disalin!", "success");
+            } catch (err) {
+                const t = document.createElement("textarea");
+                t.value = text;
+                document.body.appendChild(t);
+                t.select();
+                document.execCommand('copy');
+                document.body.removeChild(t);
+                showStatus("Caption berhasil disalin!", "success");
+            }
+        }
+
+        function forceDownload() {
+            if (!tiktokData || !tiktokData.play) return;
+            const videoUrl = tiktokData.hdplay || tiktokData.play;
+            
+            // Perbaikan bug: Pastikan URL tidak double
+            let finalUrl = videoUrl;
+            if (!videoUrl.startsWith('http')) {
+                finalUrl = `https://www.tikwm.com${videoUrl}`;
+            }
+            
+            window.open(finalUrl, '_blank');
+        }
+    </script>
+</body>
+</html>
